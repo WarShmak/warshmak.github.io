@@ -93,6 +93,14 @@
       border-color: rgba(255, 210, 125, 0.6);
       color: #fff4d6;
     }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalIn 0.25s ease-out forwards;
+    }
   </style>
 </head>
 <body>
@@ -104,7 +112,7 @@
       Млечный Путь 3D
     </h1>
     <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-      Вращайте, панорамируйте и приближайте мышью или жестами
+      Вращайте галактику · Нажимайте на звёзды-воспоминания ✨
     </p>
   </header>
 
@@ -152,14 +160,39 @@
       <div class="flex flex-col gap-1.5 pt-1 border-t border-white/10">
         <span class="text-[11px] text-slate-400">Набор символов</span>
         <div class="grid grid-cols-2 gap-1.5">
-          <button type="button" class="charset-btn btn-active py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium transition-all" data-set="mix">Микс</button>
+          <button type="button" class="charset-btn btn-active py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium transition-all" data-set="love">Я тебя люблю</button>
+          <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="mix">Микс</button>
           <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="letters">Буквы</button>
-          <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="symbols">Знаки</button>
           <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="braille">Брайль</button>
         </div>
       </div>
+
+      <p class="text-[10px] text-slate-400/90 text-center pt-1 border-t border-white/10">
+        Нажмите на розовую звезду в галактике, чтобы открыть фото
+      </p>
     </div>
   </aside>
+
+  <!-- Модальное окно для просмотра фото -->
+  <div id="photoModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel modal-animate relative w-full max-w-sm rounded-3xl overflow-hidden border border-white/15">
+      <button
+        id="closeModalBtn"
+        type="button"
+        aria-label="Закрыть"
+        class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center text-sm border border-white/20 transition-colors"
+      >
+        ✕
+      </button>
+      <div class="w-full aspect-[4/3] bg-slate-900 overflow-hidden">
+        <img id="modalImage" src="" alt="Воспоминание" class="w-full h-full object-cover" />
+      </div>
+      <div class="p-4 text-center">
+        <h3 id="modalTitle" class="text-base font-semibold text-amber-100"></h3>
+        <p id="modalCaption" class="text-xs text-slate-300 mt-1"></p>
+      </div>
+    </div>
+  </div>
 
   <div
     id="sunLabel"
@@ -184,12 +217,67 @@
       isPlaying: true,
       speed: 1.0,
       showSun: false,
-      charSetKey: 'mix',
+      charSetKey: 'love',
       defaultCameraPos: new THREE.Vector3(0, 18, 28),
       defaultTarget: new THREE.Vector3(0, 0, 0),
     };
 
+    // Фразы "Я тебя люблю" на разных языках для режима love
+    const LOVE_PHRASES = [
+      'Я тебя люблю', 'I love you', 'Te amo', "Je t'aime",
+      'Ich liebe dich', 'Ti amo', 'Eu te amo', 'Kocham cię',
+      '愛してる', '사랑해', '我爱你', 'أحبك',
+      'Σ’αγαπώ', 'Seni seviyorum', 'Ik hou van jou', 'Jag älskar dig',
+      'Я тебе кохаю', 'Te iubesc', 'Miluji tě', 'Ljubim te',
+      'Volim te', 'Szeretlek', 'Ma armastan sind', 'Es tevi mīlu',
+      'Aš tave myliu', 'Nakupenda', 'Mahal kita', 'Anh yêu em',
+      'ฉันรักคุณ', 'मैं तुमसे प्यार करता हूँ', 'Aloha wau ia ʻoe', 'Te quiero',
+      'T’estimo', 'Mina rakastan sinua', 'Jeg elsker deg', 'Jeg elsker dig',
+      'Ég elska þig', 'Ek het jou lief', 'Ndagukunda', 'Ti voglio bene',
+      'Je t’adore', 'S’agapo', 'Eu amo-te', 'Kocham Cię ♥',
+      'I ♥ U', 'Forever ♥', 'Always', 'Муся ♥',
+      'My love', 'Mon amour', 'Mi amor', 'Mein Schatz',
+      'Amore mio', 'Кохана', 'Любимая', 'Солнышко',
+      'Счастье моё', 'Ты космос', 'Моя вселенная', 'Звёздочка',
+      'Love ♥', 'Amor', 'Amour', 'Любовь'
+    ];
+
+    // Интерактивные точки-воспоминания (замените image на свои ссылки или фото в папке с сайтом)
+    const MEMORIES = [
+      {
+        title: 'Наша первая встреча',
+        caption: 'Момент, с которого началась наша вселенная ✨',
+        image: 'https://placehold.co/640x480/1e1b4b/ffd56b?text=Фото+1+(замените+на+своё)',
+        pos: [5.5, 0.8, 3.2],
+      },
+      {
+        title: 'Самый тёплый вечер',
+        caption: 'И звёзды светили ярче обычного 💛',
+        image: 'https://placehold.co/640x480/3b0764/ffb3d9?text=Фото+2+(замените+на+своё)',
+        pos: [-6.8, 0.6, 4.1],
+      },
+      {
+        title: 'Твоя улыбка',
+        caption: 'Лучше любой галактики во всём космосе 🌸',
+        image: 'https://placehold.co/640x480/4c0519/fda4af?text=Фото+3+(замените+на+своё)',
+        pos: [2.4, 1.1, -7.5],
+      },
+      {
+        title: 'Прогулка под небом',
+        caption: 'С тобой каждый момент — особенный 💫',
+        image: 'https://placehold.co/640x480/0f172a/7dd3fc?text=Фото+4+(замените+на+своё)',
+        pos: [-5.2, -0.5, -6.4],
+      },
+      {
+        title: 'Любимое фото',
+        caption: 'Муся, я тебя очень люблю ♥',
+        image: 'https://placehold.co/640x480/31102a/ffd56b?text=Фото+5+(замените+на+своё)',
+        pos: [9.8, 0.3, -2.1],
+      },
+    ];
+
     const CHAR_SETS = {
+      love: LOVE_PHRASES,
       mix: '@#$%&*+=?!:.ABCDEFGHIJKLMNOPQRSTUVWXYZМЛЕЧНЫЙПУТЬ✦✧★☆●○◇◆¤§~^'.slice(0, 64),
       letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯМЛЕЧНЫЙПУТЬ'.slice(0, 64),
       symbols: '@#$%&*+=?!:;.,~^<>()[]{}/\\|-_✦✧★☆●○◇◆◉◎◌※¤§¶†‡°•·÷×≈≠∞√∆∑π'.slice(0, 64),
@@ -198,7 +286,7 @@
 
     const ATLAS_COLS = 8;
     const ATLAS_ROWS = 8;
-    const ATLAS_CELL = 64;
+    const ATLAS_CELL = 128; // увеличено для чёткого текста фраз
     let glyphMaterial = null;
     let bgGlyphMaterial = null;
 
@@ -249,7 +337,7 @@
       return texture;
     }
 
-    function createGlyphAtlas(chars) {
+    function createGlyphAtlas(chars, isPhraseMode = false) {
       const canvas = document.createElement('canvas');
       canvas.width = ATLAS_COLS * ATLAS_CELL;
       canvas.height = ATLAS_ROWS * ATLAS_CELL;
@@ -259,18 +347,27 @@
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '600 38px "Inter", "Courier New", monospace';
       ctx.shadowColor = 'rgba(255, 255, 255, 0.9)';
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = isPhraseMode ? 8 : 14;
 
-      const list = Array.from(chars);
+      const list = Array.isArray(chars) ? chars : Array.from(chars);
       for (let i = 0; i < ATLAS_COLS * ATLAS_ROWS; i++) {
         const ch = list[i % list.length];
         const col = i % ATLAS_COLS;
         const row = Math.floor(i / ATLAS_COLS);
         const cx = col * ATLAS_CELL + ATLAS_CELL / 2;
         const cy = row * ATLAS_CELL + ATLAS_CELL / 2;
-        ctx.fillText(ch, cx, cy);
+
+        if (isPhraseMode) {
+          // Подбираем размер шрифта, чтобы любая фраза аккуратно помещалась в ячейку
+          const len = ch.length;
+          const fontSize = len > 12 ? 15 : len > 8 ? 18 : 22;
+          ctx.font = `600 ${fontSize}px "Inter", sans-serif`;
+          ctx.fillText(ch, cx, cy, ATLAS_CELL - 10);
+        } else {
+          ctx.font = '600 72px "Inter", "Courier New", monospace';
+          ctx.fillText(ch, cx, cy);
+        }
       }
 
       const texture = new THREE.CanvasTexture(canvas);
@@ -304,7 +401,7 @@
             vGlyph = aGlyph;
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
             float dist = max(1.0, -mvPosition.z);
-            gl_PointSize = clamp((uBaseSize * aScale * uPixelRatio * 24.0) / dist, 2.0, 42.0);
+            gl_PointSize = clamp((uBaseSize * aScale * uPixelRatio * 24.0) / dist, 4.0, 96.0);
             gl_Position = projectionMatrix * mvPosition;
           }
         `,
@@ -442,9 +539,9 @@
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geometry.setAttribute('aGlyph', new THREE.BufferAttribute(glyphs, 1));
       geometry.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
-
-      const atlasTexture = createGlyphAtlas(CHAR_SETS[state.charSetKey]);
-      glyphMaterial = createGlyphShaderMaterial(atlasTexture, 0.56, 0.95);
+      const atlasTexture = createGlyphAtlas(CHAR_SETS[state.charSetKey], state.charSetKey === 'love');
+      const initialBaseSize = state.charSetKey === 'love' ? 1.85 : 0.62;
+      glyphMaterial = createGlyphShaderMaterial(atlasTexture, initialBaseSize, 0.96);
 
       const galaxyPoints = new THREE.Points(geometry, glyphMaterial);
       galaxyGroup.add(galaxyPoints);
@@ -523,8 +620,63 @@
 
     galaxyGroup.add(sunMarkerGroup);
 
+    // Интерактивные маркеры-воспоминания с фото
+    const memoryHitMeshes = [];
+    const memoryRings = [];
+
+    function buildMemoryMarkers() {
+      const markerGlowTex = createGlowTexture(
+        'rgba(255, 220, 235, 1)',
+        'rgba(255, 77, 141, 0.7)',
+        'rgba(255, 77, 141, 0)'
+      );
+
+      MEMORIES.forEach((mem, idx) => {
+        const group = new THREE.Group();
+        group.position.set(mem.pos[0], mem.pos[1], mem.pos[2]);
+
+        // Светящееся ядро точки
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: markerGlowTex,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          })
+        );
+        sprite.scale.set(1.6, 1.6, 1);
+        group.add(sprite);
+
+        // Пульсирующее кольцо
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.42, 0.56, 32),
+          new THREE.MeshBasicMaterial({
+            color: 0xff66aa,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.9,
+          })
+        );
+        ring.rotation.x = Math.PI / 2;
+        group.add(ring);
+        memoryRings.push({ ring, phase: idx * 1.1 });
+
+        // Невидимая сфера побольше для удобного клика/тапа
+        const hitMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1.0, 12, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.userData = { memory: mem };
+        group.add(hitMesh);
+        memoryHitMeshes.push(hitMesh);
+
+        galaxyGroup.add(group);
+      });
+    }
+
     buildMilkyWay();
     buildBackgroundStars();
+    buildMemoryMarkers();
 
     const togglePlayBtn = document.getElementById('togglePlayBtn');
     const playIcon = document.getElementById('playIcon');
@@ -536,6 +688,54 @@
     const sunStateText = document.getElementById('sunStateText');
     const sunLabel = document.getElementById('sunLabel');
     const charsetButtons = Array.from(document.querySelectorAll('.charset-btn'));
+    const photoModal = document.getElementById('photoModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const modalImage = document.getElementById('modalImage');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalCaption = document.getElementById('modalCaption');
+
+    function openMemoryModal(mem) {
+      modalImage.src = mem.image;
+      modalTitle.textContent = mem.title;
+      modalCaption.textContent = mem.caption;
+      photoModal.classList.remove('hidden');
+      photoModal.classList.add('flex');
+    }
+
+    function closeMemoryModal() {
+      photoModal.classList.add('hidden');
+      photoModal.classList.remove('flex');
+    }
+
+    closeModalBtn.addEventListener('click', closeMemoryModal);
+    photoModal.addEventListener('click', (e) => {
+      if (e.target === photoModal) closeMemoryModal();
+    });
+
+    // Raycaster для клика/тапа по точкам-воспоминаниям
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      // Игнорируем, если пользователь просто вращал галактику
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moved > 8) return;
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(memoryHitMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.memory) {
+        openMemoryModal(hits[0].object.userData.memory);
+      }
+    });
 
     togglePlayBtn.addEventListener('click', () => {
       state.isPlaying = !state.isPlaying;
@@ -552,18 +752,20 @@
         charsetButtons.forEach((b) => {
           const isActive = b.dataset.set === key;
           b.classList.toggle('btn-active', isActive);
-          b.classList.toggle('text-slate-300', !isActive);
         });
 
-        const newAtlas = createGlyphAtlas(CHAR_SETS[key]);
+        const isPhraseMode = key === 'love';
+        const newAtlas = createGlyphAtlas(CHAR_SETS[key], isPhraseMode);
         if (glyphMaterial) {
           if (glyphMaterial.uniforms.uAtlas.value) {
             glyphMaterial.uniforms.uAtlas.value.dispose();
           }
           glyphMaterial.uniforms.uAtlas.value = newAtlas;
+          glyphMaterial.uniforms.uBaseSize.value = isPhraseMode ? 1.85 : 0.62;
         }
         if (bgGlyphMaterial) {
           bgGlyphMaterial.uniforms.uAtlas.value = newAtlas;
+          bgGlyphMaterial.uniforms.uBaseSize.value = isPhraseMode ? 1.15 : 0.48;
         }
       });
     });
@@ -629,6 +831,13 @@
       if (state.showSun) {
         const pulse = 1 + 0.14 * Math.sin(clock.elapsedTime * 3.2);
         sunRing.scale.set(pulse, pulse, 1);
+      }
+
+      // Пульсация розовых колец у точек-воспоминаний
+      for (let i = 0; i < memoryRings.length; i++) {
+        const item = memoryRings[i];
+        const s = 1 + 0.22 * Math.sin(clock.elapsedTime * 2.8 + item.phase);
+        item.ring.scale.set(s, s, 1);
       }
 
       controls.update();
