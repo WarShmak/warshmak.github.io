@@ -1,278 +1,644 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Для Муси</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #000000;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-        canvas {
-            display: block;
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
-        #ui-overlay {
-            position: absolute;
-            bottom: 35px;
-            left: 0;
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            z-index: 10;
-            pointer-events: none;
-        }
-        .love-text {
-            font-family: "Georgia", "Times New Roman", serif;
-            font-style: italic;
-            font-size: 26px;
-            color: #ff4d6d;
-            text-align: center;
-            opacity: 0;
-            transform: translateY(20px);
-            transition: opacity 2.5s ease, transform 2.5s ease;
-            text-shadow: 0 0 15px rgba(255, 77, 109, 0.7), 0 0 30px rgba(255, 30, 80, 0.4);
-            letter-spacing: 1px;
-            padding: 0 20px;
-        }
-        .love-text.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-        .heart {
-            display: inline-block;
-            color: #ff1e56;
-            animation: pulse 1.5s infinite alternate ease-in-out;
-        }
-        @keyframes pulse {
-            0% { transform: scale(0.95); text-shadow: 0 0 10px rgba(255, 30, 86, 0.5); }
-            100% { transform: scale(1.15); text-shadow: 0 0 20px rgba(255, 30, 86, 0.9); }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Млечный Путь 3D</title>
+
+  <!-- Поддержка Telegram Web App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS для минималистичного интерфейса -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Three.js и OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020206;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass-panel {
+      background: rgba(10, 12, 24, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff4d6;
+      border: 2px solid #0b0d17;
+      box-shadow: 0 0 8px rgba(255, 210, 125, 0.7);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff4d6;
+      border: 2px solid #0b0d17;
+      cursor: pointer;
+    }
+
+    .btn-active {
+      background: rgba(255, 210, 125, 0.18);
+      border-color: rgba(255, 210, 125, 0.6);
+      color: #fff4d6;
+    }
+  </style>
 </head>
 <body>
-    <canvas id="roseCanvas"></canvas>
-    <div id="ui-overlay">
-        <div class="love-text" id="loveMessage">Муся, я тебя люблю <span class="heart">♥</span></div>
+
+  <div id="canvas-container" aria-label="Интерактивная 3D модель галактики Млечный Путь"></div>
+
+  <header class="fixed top-4 left-4 sm:top-5 sm:left-6 pointer-events-none z-10">
+    <h1 class="text-base sm:text-xl font-semibold tracking-tight text-white/95 drop-shadow">
+      Млечный Путь 3D
+    </h1>
+    <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+      Вращайте, панорамируйте и приближайте мышью или жестами
+    </p>
+  </header>
+
+  <aside class="fixed bottom-4 left-4 right-4 sm:bottom-auto sm:left-auto sm:top-5 sm:right-6 sm:w-64 z-20">
+    <div class="glass-panel rounded-2xl p-3.5 flex flex-col gap-3">
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          id="togglePlayBtn"
+          type="button"
+          class="py-2 px-3 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-white transition-colors flex items-center justify-center gap-1.5"
+        >
+          <span id="playIcon">❚❚</span>
+          <span id="playLabel">Пауза</span>
+        </button>
+
+        <button
+          id="resetViewBtn"
+          type="button"
+          class="py-2 px-3 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 hover:text-white transition-colors"
+        >
+          Сброс вида
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">Скорость</span>
+          <span id="speedValue" class="text-amber-100/90 font-medium tabular-nums">1.0×</span>
+        </div>
+        <input id="speedSlider" type="range" min="0" max="4" step="0.1" value="1.0" />
+      </div>
+
+      <button
+        id="toggleSunBtn"
+        type="button"
+        class="w-full py-2 px-3 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 transition-all flex items-center justify-between"
+      >
+        <span class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]"></span>
+          <span>Солнце</span>
+        </span>
+        <span id="sunStateText" class="text-[10px] uppercase tracking-wider text-slate-400">Выкл</span>
+      </button>
+
+      <div class="flex flex-col gap-1.5 pt-1 border-t border-white/10">
+        <span class="text-[11px] text-slate-400">Набор символов</span>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" class="charset-btn btn-active py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium transition-all" data-set="mix">Микс</button>
+          <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="letters">Буквы</button>
+          <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="symbols">Знаки</button>
+          <button type="button" class="charset-btn py-1.5 px-2 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition-all" data-set="braille">Брайль</button>
+        </div>
+      </div>
     </div>
+  </aside>
 
-    <script>
-        const tg = window.Telegram?.WebApp;
-        if (tg) {
-            tg.ready();
-            tg.expand();
+  <div
+    id="sunLabel"
+    class="fixed pointer-events-none z-10 hidden px-2.5 py-1 rounded-lg glass-panel text-[11px] leading-tight text-amber-100 whitespace-nowrap transform -translate-x-1/2 -translate-y-full"
+    style="margin-top: -12px;"
+  >
+    <div class="font-semibold text-amber-200">Солнечная система</div>
+    <div class="text-[10px] text-slate-300">~26 000 св. лет · Рукав Ориона</div>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      try {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      } catch (err) {
+        console.warn('Не удалось инициализировать Telegram WebApp:', err);
+      }
+    }
+
+    const state = {
+      isPlaying: true,
+      speed: 1.0,
+      showSun: false,
+      charSetKey: 'mix',
+      defaultCameraPos: new THREE.Vector3(0, 18, 28),
+      defaultTarget: new THREE.Vector3(0, 0, 0),
+    };
+
+    const CHAR_SETS = {
+      mix: '@#$%&*+=?!:.ABCDEFGHIJKLMNOPQRSTUVWXYZМЛЕЧНЫЙПУТЬ✦✧★☆●○◇◆¤§~^'.slice(0, 64),
+      letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯМЛЕЧНЫЙПУТЬ'.slice(0, 64),
+      symbols: '@#$%&*+=?!:;.,~^<>()[]{}/\\|-_✦✧★☆●○◇◆◉◎◌※¤§¶†‡°•·÷×≈≠∞√∆∑π'.slice(0, 64),
+      braille: '⠀⠁⠂⠃⠄⠅⠆⠇⠈⠉⠊⠋⠌⠍⠎⠏⠐⠑⠒⠓⠔⠕⠖⠗⠘⠙⠚⠛⠜⠝⠞⠟⠠⠡⠢⠣⠤⠥⠦⠧⠨⠩⠪⠫⠬⠭⠮⠯⠰⠱⠲⠳⠴⠵⠶⠷⠸⠹⠺⠻⠼⠽⠾⣿',
+    };
+
+    const ATLAS_COLS = 8;
+    const ATLAS_ROWS = 8;
+    const ATLAS_CELL = 64;
+    let glyphMaterial = null;
+    let bgGlyphMaterial = null;
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#020206');
+
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      400
+    );
+    camera.position.copy(state.defaultCameraPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 4;
+    controls.maxDistance = 95;
+    controls.target.copy(state.defaultTarget);
+    controls.update();
+
+    function createGlowTexture(innerColor, midColor, outerColor) {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const half = size / 2;
+
+      const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, innerColor);
+      grad.addColorStop(0.28, midColor);
+      grad.addColorStop(0.65, outerColor);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function createGlyphAtlas(chars) {
+      const canvas = document.createElement('canvas');
+      canvas.width = ATLAS_COLS * ATLAS_CELL;
+      canvas.height = ATLAS_ROWS * ATLAS_CELL;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 38px "Inter", "Courier New", monospace';
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.9)';
+      ctx.shadowBlur = 10;
+
+      const list = Array.from(chars);
+      for (let i = 0; i < ATLAS_COLS * ATLAS_ROWS; i++) {
+        const ch = list[i % list.length];
+        const col = i % ATLAS_COLS;
+        const row = Math.floor(i / ATLAS_COLS);
+        const cx = col * ATLAS_CELL + ATLAS_CELL / 2;
+        const cy = row * ATLAS_CELL + ATLAS_CELL / 2;
+        ctx.fillText(ch, cx, cy);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.flipY = false;
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function createGlyphShaderMaterial(atlasTexture, baseSize, opacity) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uAtlas: { value: atlasTexture },
+          uGrid: { value: new THREE.Vector2(ATLAS_COLS, ATLAS_ROWS) },
+          uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+          uBaseSize: { value: baseSize },
+          uOpacity: { value: opacity },
+        },
+        vertexShader: `
+          attribute float aGlyph;
+          attribute float aScale;
+          attribute vec3 color;
+          varying vec3 vColor;
+          varying float vGlyph;
+          uniform float uPixelRatio;
+          uniform float uBaseSize;
+
+          void main() {
+            vColor = color;
+            vGlyph = aGlyph;
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            float dist = max(1.0, -mvPosition.z);
+            gl_PointSize = clamp((uBaseSize * aScale * uPixelRatio * 24.0) / dist, 2.0, 42.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uAtlas;
+          uniform vec2 uGrid;
+          uniform float uOpacity;
+          varying vec3 vColor;
+          varying float vGlyph;
+
+          void main() {
+            float idx = floor(vGlyph + 0.5);
+            float col = mod(idx, uGrid.x);
+            float row = floor(idx / uGrid.x);
+            vec2 uv = (vec2(col, row) + gl_PointCoord) / uGrid;
+            vec4 tex = texture2D(uAtlas, uv);
+            if (tex.a < 0.08) discard;
+            gl_FragColor = vec4(vColor * tex.rgb * 1.15, tex.a * uOpacity);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+    }
+
+    const coreGlowTexture = createGlowTexture(
+      'rgba(255, 244, 214, 0.95)',
+      'rgba(255, 187, 119, 0.32)',
+      'rgba(140, 90, 50, 0.04)'
+    );
+
+    function randomGaussian() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    const galaxyGroup = new THREE.Group();
+    scene.add(galaxyGroup);
+
+    function buildMilkyWay() {
+      const STAR_COUNT = 42000;
+      const positions = new Float32Array(STAR_COUNT * 3);
+      const colors = new Float32Array(STAR_COUNT * 3);
+      const glyphs = new Float32Array(STAR_COUNT);
+      const scales = new Float32Array(STAR_COUNT);
+
+      const colorCoreWhite = new THREE.Color('#fff4d6');
+      const colorCoreGold = new THREE.Color('#ffbb77');
+      const colorBlueMid = new THREE.Color('#88bbff');
+      const colorBlueOuter = new THREE.Color('#aaccff');
+      const colorNebulaPink = new THREE.Color('#ff66aa');
+      const colorDust = new THREE.Color('#3b231e');
+
+      const armAngles = [0.0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+      const maxRadius = 18.0;
+      const spiralTwist = 0.34;
+      const barAngle = 0.45;
+      const tempColor = new THREE.Color();
+
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const i3 = i * 3;
+        const choice = Math.random();
+        let x = 0, y = 0, z = 0;
+
+        if (choice < 0.20) {
+          const alongBar = randomGaussian() * 2.4;
+          const acrossBar = randomGaussian() * 0.9;
+          const height = randomGaussian() * 0.65 * Math.exp(-Math.abs(alongBar) * 0.22);
+
+          const cosB = Math.cos(barAngle);
+          const sinB = Math.sin(barAngle);
+          x = alongBar * cosB - acrossBar * sinB;
+          z = alongBar * sinB + acrossBar * cosB;
+          y = height;
+
+          const distNorm = Math.min(1, Math.hypot(x, z) / 4.2);
+          tempColor.copy(colorCoreWhite).lerp(colorCoreGold, distNorm * 0.85);
+        } else if (choice < 0.88) {
+          const armIdx = i % armAngles.length;
+          const baseAngle = armAngles[armIdx];
+          const t = Math.pow(Math.random(), 0.78);
+          const radius = 1.6 + t * (maxRadius - 1.6);
+          const angle = baseAngle + radius * spiralTwist + randomGaussian() * (0.14 + t * 0.26);
+          const radialSpread = randomGaussian() * (0.38 + t * 1.15);
+          const rFinal = Math.max(0.5, radius + radialSpread);
+
+          x = Math.cos(angle) * rFinal;
+          z = Math.sin(angle) * rFinal;
+          y = randomGaussian() * (0.55 * Math.exp(-rFinal * 0.14) + 0.16);
+
+          const colorT = Math.min(1, rFinal / maxRadius);
+          if (colorT < 0.35) {
+            tempColor.copy(colorCoreGold).lerp(colorCoreWhite, 0.35 - colorT);
+          } else {
+            tempColor.copy(colorCoreGold).lerp(colorBlueMid, (colorT - 0.35) / 0.65);
+            if (colorT > 0.72) {
+              tempColor.lerp(colorBlueOuter, (colorT - 0.72) / 0.28);
+            }
+          }
+
+          if (Math.random() < 0.055 && rFinal > 3.2 && rFinal < 15.5) {
+            tempColor.lerp(colorNebulaPink, 0.78);
+          } else if (Math.random() < 0.08 && rFinal > 2.5 && rFinal < 14.0) {
+            tempColor.lerp(colorDust, 0.62);
+          }
+        } else {
+          const r = Math.pow(Math.random(), 0.7) * maxRadius * 1.18;
+          const angle = Math.random() * Math.PI * 2;
+          x = Math.cos(angle) * r;
+          z = Math.sin(angle) * r;
+          y = randomGaussian() * (1.8 * Math.exp(-r * 0.09) + 0.45);
+
+          const mix = Math.min(1, r / maxRadius);
+          tempColor.copy(colorCoreGold).lerp(colorBlueOuter, mix);
+          tempColor.multiplyScalar(0.55 + Math.random() * 0.35);
         }
 
-        const canvas = document.getElementById('roseCanvas');
-        const ctx = canvas.getContext('2d');
+        positions[i3] = x;
+        positions[i3 + 1] = y;
+        positions[i3 + 2] = z;
 
-        function resize() {
-            canvas.width = window.innerWidth * window.devicePixelRatio;
-            canvas.height = window.innerHeight * window.devicePixelRatio;
-            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        colors[i3] = tempColor.r;
+        colors[i3 + 1] = tempColor.g;
+        colors[i3 + 2] = tempColor.b;
+
+        glyphs[i] = Math.floor(Math.random() * ATLAS_COLS * ATLAS_ROWS);
+        scales[i] = choice < 0.20 ? 0.9 + Math.random() * 0.7 : 0.65 + Math.random() * 0.85;
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aGlyph', new THREE.BufferAttribute(glyphs, 1));
+      geometry.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
+
+      const atlasTexture = createGlyphAtlas(CHAR_SETS[state.charSetKey]);
+      glyphMaterial = createGlyphShaderMaterial(atlasTexture, 0.56, 0.95);
+
+      const galaxyPoints = new THREE.Points(geometry, glyphMaterial);
+      galaxyGroup.add(galaxyPoints);
+
+      const coreSpriteMat = new THREE.SpriteMaterial({
+        map: coreGlowTexture,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const coreSprite = new THREE.Sprite(coreSpriteMat);
+      coreSprite.scale.set(11.5, 9.0, 1);
+      galaxyGroup.add(coreSprite);
+    }
+
+    function buildBackgroundStars() {
+      const BG_COUNT = 2200;
+      const positions = new Float32Array(BG_COUNT * 3);
+      const colors = new Float32Array(BG_COUNT * 3);
+      const glyphs = new Float32Array(BG_COUNT);
+      const scales = new Float32Array(BG_COUNT);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < BG_COUNT; i++) {
+        const r = 85 + Math.random() * 140;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+
+        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.cos(phi);
+        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+        const brightness = 0.35 + Math.random() * 0.55;
+        c.setHSL(0.6 + (Math.random() - 0.5) * 0.14, 0.25, brightness);
+        colors[i * 3] = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+
+        glyphs[i] = Math.floor(Math.random() * ATLAS_COLS * ATLAS_ROWS);
+        scales[i] = 1.6 + Math.random() * 1.4;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.setAttribute('aGlyph', new THREE.BufferAttribute(glyphs, 1));
+      geo.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
+
+      bgGlyphMaterial = createGlyphShaderMaterial(glyphMaterial.uniforms.uAtlas.value, 0.48, 0.7);
+      scene.add(new THREE.Points(geo, bgGlyphMaterial));
+    }
+
+    const sunMarkerGroup = new THREE.Group();
+    sunMarkerGroup.position.set(0, 0.12, 8.2);
+    sunMarkerGroup.visible = false;
+
+    const sunDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffd56b })
+    );
+    sunMarkerGroup.add(sunDot);
+
+    const sunRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.54, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd56b,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+      })
+    );
+    sunRing.rotation.x = Math.PI / 2;
+    sunMarkerGroup.add(sunRing);
+
+    galaxyGroup.add(sunMarkerGroup);
+
+    buildMilkyWay();
+    buildBackgroundStars();
+
+    const togglePlayBtn = document.getElementById('togglePlayBtn');
+    const playIcon = document.getElementById('playIcon');
+    const playLabel = document.getElementById('playLabel');
+    const resetViewBtn = document.getElementById('resetViewBtn');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValue = document.getElementById('speedValue');
+    const toggleSunBtn = document.getElementById('toggleSunBtn');
+    const sunStateText = document.getElementById('sunStateText');
+    const sunLabel = document.getElementById('sunLabel');
+    const charsetButtons = Array.from(document.querySelectorAll('.charset-btn'));
+
+    togglePlayBtn.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      playIcon.textContent = state.isPlaying ? '❚❚' : '▶';
+      playLabel.textContent = state.isPlaying ? 'Пауза' : 'Пуск';
+    });
+
+    charsetButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.set;
+        if (!CHAR_SETS[key] || state.charSetKey === key) return;
+        state.charSetKey = key;
+
+        charsetButtons.forEach((b) => {
+          const isActive = b.dataset.set === key;
+          b.classList.toggle('btn-active', isActive);
+          b.classList.toggle('text-slate-300', !isActive);
+        });
+
+        const newAtlas = createGlyphAtlas(CHAR_SETS[key]);
+        if (glyphMaterial) {
+          if (glyphMaterial.uniforms.uAtlas.value) {
+            glyphMaterial.uniforms.uAtlas.value.dispose();
+          }
+          glyphMaterial.uniforms.uAtlas.value = newAtlas;
         }
-        window.addEventListener('resize', resize);
-        resize();
-
-        const SYMBOLS = "@#$&%*+§?!XMW80OQ#%&*{}[];:~/\\=!?♥†✿❀⚜⚘SMLV".split("");
-        const ROSE_SYMBOLS = "♥❀✿RОSЕМUSYА@#%&*+=!?;:".split("");
-        const LEAF_SYMBOLS = "☘🌿♣LЕАF#$*&;v^".split("");
-
-        class Particle {
-            constructor(targetX, targetY, color, char, isLeaf = false) {
-                this.targetX = targetX;
-                this.targetY = targetY;
-                this.color = color;
-                this.char = char;
-                this.isLeaf = isLeaf;
-
-                // Начальная позиция — прилетают по спирали или из центра/сторон
-                const angle = Math.random() * Math.PI * 2;
-                const distance = 250 + Math.random() * 350;
-                this.x = targetX + Math.cos(angle) * distance;
-                this.y = targetY + Math.sin(angle) * distance;
-
-                this.size = Math.random() * 5 + (isLeaf ? 5 : 7);
-                this.alpha = 0;
-                this.delay = Math.random() * 2000; // задержка начала движения
-                this.speed = 0.015 + Math.random() * 0.015;
-                this.progress = 0;
-                this.glow = Math.random() > 0.85;
-            }
-
-            update(time) {
-                if (time < this.delay) return;
-                if (this.progress < 1) {
-                    this.progress += this.speed;
-                    if (this.progress > 1) this.progress = 1;
-                    const t = this.easeOutCubic(this.progress);
-                    this.x = this.x * (1 - t) + this.targetX * t;
-                    this.y = this.y * (1 - t) + this.targetY * t;
-                    this.alpha = t;
-                }
-            }
-
-            easeOutCubic(x) {
-                return 1 - Math.pow(1 - x, 3);
-            }
-
-            draw() {
-                if (this.alpha <= 0) return;
-                ctx.fillStyle = this.color;
-                ctx.globalAlpha = this.alpha;
-                ctx.font = `${this.glow ? 'bold' : ''} ${this.size}px monospace`;
-                ctx.fillText(this.char, this.x, this.y);
-            }
+        if (bgGlyphMaterial) {
+          bgGlyphMaterial.uniforms.uAtlas.value = newAtlas;
         }
+      });
+    });
 
-        const particles = [];
-        const width = window.innerWidth;
-        const height = window.innerHeight;
-        const centerX = width / 2;
-        const centerY = height / 2 - 25; // чуть выше центра для надписи
+    speedSlider.addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+      speedValue.textContent = `${state.speed.toFixed(1)}×`;
+    });
 
-        // Формирование геометрии розы из полярных координат
-        function generateRoseParticles() {
-            const scale = Math.min(width, height) * 0.42;
+    resetViewBtn.addEventListener('click', () => {
+      camera.position.copy(state.defaultCameraPos);
+      controls.target.copy(state.defaultTarget);
+      controls.update();
+    });
 
-            // Бутон и лепестки розы
-            for (let i = 0; i < 4500; i++) {
-                const rFactor = Math.pow(Math.random(), 0.7); 
-                const theta = Math.random() * Math.PI * 22; 
-                
-                // Математическая роза / лепестки Ферма и модуляции
-                const petalNum = 6.5;
-                const petalShape = Math.sin(theta * petalNum) * 0.15 + 0.85;
-                let r = rFactor * petalShape;
+    toggleSunBtn.addEventListener('click', () => {
+      state.showSun = !state.showSun;
+      sunMarkerGroup.visible = state.showSun;
+      toggleSunBtn.classList.toggle('btn-active', state.showSun);
+      sunStateText.textContent = state.showSun ? 'Вкл' : 'Выкл';
+      if (!state.showSun) {
+        sunLabel.classList.add('hidden');
+      }
+    });
 
-                // Спиральное закручивание лепестков
-                const twist = theta * 0.12;
-                const finalTheta = theta + twist;
+    const tempVec = new THREE.Vector3();
+    function updateSunLabel() {
+      if (!state.showSun) return;
+      sunMarkerGroup.getWorldPosition(tempVec);
+      tempVec.project(camera);
 
-                const tx = centerX + Math.cos(finalTheta) * r * scale;
-                const ty = centerY + Math.sin(finalTheta) * r * scale * 0.95 - (1 - r) * 15;
+      if (tempVec.z > 1) {
+        sunLabel.classList.add('hidden');
+        return;
+      }
 
-                // Распределение цвета (от темно-бордового к алому, розовому и золотистому на краях)
-                let color;
-                if (r < 0.25) {
-                    const intense = Math.floor(130 + r * 200);
-                    color = `rgb(${intense}, 10, ${Math.floor(25 + r * 50)})`;
-                } else if (r < 0.6) {
-                    const g = Math.floor(15 + Math.random() * 30);
-                    color = `rgb(${Math.floor(190 + Math.random() * 65)}, ${g}, ${Math.floor(35 + Math.random() * 40)})`;
-                } else {
-                    const edgeFactor = (r - 0.6) / 0.4;
-                    color = `rgb(${Math.floor(220 + edgeFactor * 35)}, ${Math.floor(30 + edgeFactor * 60)}, ${Math.floor(50 + edgeFactor * 65)})`;
-                }
+      const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-tempVec.y * 0.5 + 0.5) * window.innerHeight;
+      sunLabel.style.left = `${x}px`;
+      sunLabel.style.top = `${y}px`;
+      sunLabel.classList.remove('hidden');
+    }
 
-                const char = ROSE_SYMBOLS[Math.floor(Math.random() * ROSE_SYMBOLS.length)];
-                particles.push(new Particle(tx, ty, color, char, false));
-            }
+    window.addEventListener('resize', () => {
+      const pr = Math.min(window.devicePixelRatio || 1, 2);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(pr);
+      if (glyphMaterial) glyphMaterial.uniforms.uPixelRatio.value = pr;
+      if (bgGlyphMaterial) bgGlyphMaterial.uniforms.uPixelRatio.value = pr;
+    });
 
-            // Стебель и листья
-            const stemLength = scale * 0.9;
-            for (let i = 0; i < 700; i++) {
-                const t = Math.pow(Math.random(), 1.2);
-                const stemY = centerY + scale * 0.6 + t * stemLength;
-                const curve = Math.sin(t * 3.5) * 18;
-                const stemX = centerX + curve + (Math.random() - 0.5) * 8;
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(0.05, clock.getDelta());
 
-                const g = Math.floor(100 + Math.random() * 80);
-                const color = `rgb(${Math.floor(20 + Math.random() * 25)}, ${g}, ${Math.floor(25 + Math.random() * 35)})`;
-                const char = LEAF_SYMBOLS[Math.floor(Math.random() * LEAF_SYMBOLS.length)];
-                particles.push(new Particle(stemX, stemY, color, char, true));
-            }
+      if (state.isPlaying) {
+        galaxyGroup.rotation.y += delta * 0.08 * state.speed;
+      }
 
-            // Листья по бокам
-            const leaves = [
-                { cx: centerX - scale * 0.38, cy: centerY + scale * 0.85, rx: scale * 0.25, ry: scale * 0.15, angle: -0.3 },
-                { cx: centerX + scale * 0.42, cy: centerY + scale * 0.95, rx: scale * 0.28, ry: scale * 0.14, angle: 0.35 },
-                { cx: centerX - scale * 0.22, cy: centerY + scale * 1.3, rx: scale * 0.2, ry: scale * 0.12, angle: -0.5 }
-            ];
+      if (state.showSun) {
+        const pulse = 1 + 0.14 * Math.sin(clock.elapsedTime * 3.2);
+        sunRing.scale.set(pulse, pulse, 1);
+      }
 
-            leaves.forEach(leaf => {
-                for (let i = 0; i < 350; i++) {
-                    const u = Math.random();
-                    const v = Math.random() * Math.PI * 2;
-                    const r = Math.sqrt(u);
-                    const lx = Math.cos(v) * r * leaf.rx;
-                    const ly = Math.sin(v) * r * leaf.ry;
+      controls.update();
+      renderer.render(scene, camera);
+      updateSunLabel();
+    }
 
-                    const cosA = Math.cos(leaf.angle);
-                    const sinA = Math.sin(leaf.angle);
-                    const tx = leaf.cx + lx * cosA - ly * sinA;
-                    const ty = leaf.cy + lx * sinA + ly * cosA;
-
-                    const g = Math.floor(115 + Math.random() * 95);
-                    const rColor = Math.floor(15 + Math.random() * 30);
-                    const bColor = Math.floor(25 + Math.random() * 40);
-                    const color = `rgb(${rColor}, ${g}, ${bColor})`;
-                    const char = LEAF_SYMBOLS[Math.floor(Math.random() * LEAF_SYMBOLS.length)];
-                    particles.push(new Particle(tx, ty, color, char, true));
-                }
-            });
-
-            // Сортировка по задержке для плавной сборки
-            particles.sort((a, b) => a.delay - b.delay);
-        }
-
-        generateRoseParticles();
-
-        let startTime = null;
-        let showTextTriggered = false;
-
-        function animate(timestamp) {
-            if (!startTime) startTime = timestamp;
-            const elapsed = timestamp - startTime;
-
-            ctx.fillStyle = '#000000';
-            ctx.globalAlpha = 0.25; // легкий шлейф для плавности
-            ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-
-            let allArrived = true;
-            for (let i = 0; i < particles.length; i++) {
-                particles[i].update(elapsed);
-                particles[i].draw();
-                if (particles[i].progress < 0.95) {
-                    allArrived = false;
-                }
-            }
-
-            // Показываем надпись, когда роза почти собралась (~ через 3.5 секунды)
-            if (elapsed > 3500 && !showTextTriggered) {
-                showTextTriggered = true;
-                document.getElementById('loveMessage').classList.add('visible');
-            }
-
-            requestAnimationFrame(animate);
-        }
-
-        requestAnimationFrame(animate);
-    </script>
+    window.onload = function () {
+      animate();
+    };
+  </script>
 </body>
 </html>
